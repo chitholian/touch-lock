@@ -236,7 +236,7 @@ public class TouchLockService extends Service {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel channel = new NotificationChannel(
                     CHANNEL_ID,
-                    "Touch lock",
+                    "Touch Lock",
                     NotificationManager.IMPORTANCE_LOW
             );
             channel.setDescription("Controls for the touch lock overlay");

@@ -1,10 +1,10 @@
 <resources>
-    <string name="app_name">ChildLocker</string>
-    <string name="instructions">Pin the video app from Recents first, then tap the Quick Settings tile. It locks the current app without opening ChildLocker. Long-press the tile to open this app. Swipe the small lock icon right to unlock.</string>
+    <string name="app_name">Touch Lock</string>
+    <string name="instructions">Pin the video app from Recents first, then tap the Quick Settings tile. It locks the current app without opening Touch Lock. Long-press the tile to open this app. Swipe the small lock icon right to unlock.</string>
     <string name="lock">Lock touch screen</string>
     <string name="unlock">Unlock</string>
     <string name="unlocked">Unlocked.</string>
-    <string name="tile_label">Touch lock</string>
+    <string name="tile_label">Touch Lock</string>
     <string name="tile_locked">Touch locked. Tap to unlock.</string>
     <string name="tile_unlocked">Lock touch screen.</string>
 </resources>

@@ -28,7 +28,7 @@ public class LockTileService extends TileService {
     public void onClick() {
         if (!Settings.canDrawOverlays(this)) {
             Toast.makeText(this,
-                    "Allow display over other apps for ChildLocker first",
+                    "Allow display over other apps for Touch Lock first",
                     Toast.LENGTH_SHORT).show();
             return;
         }
