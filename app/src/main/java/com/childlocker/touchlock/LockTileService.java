@@ -1,5 +1,6 @@
 package com.childlocker.touchlock;
 
+import android.annotation.SuppressLint;
 import android.app.PendingIntent;
 import android.content.ComponentName;
 import android.content.Context;
@@ -47,6 +48,7 @@ public class LockTileService extends TileService {
         collapseShade();
     }
 
+    @SuppressLint("StartActivityAndCollapseDeprecated")
     private void collapseShade() {
         Intent intent = new Intent(this, TileCollapseActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);

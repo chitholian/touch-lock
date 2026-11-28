@@ -9,6 +9,7 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.graphics.Color;
@@ -81,19 +82,24 @@ public class TouchLockService extends Service {
     }
 
     private void addOverlay() {
-        FrameLayout root = new FrameLayout(this);
+        FrameLayout root = new BlockerFrameLayout(this);
         root.setBackgroundColor(Color.TRANSPARENT);
         root.setFocusable(true);
         root.setClickable(true);
         root.setOnTouchListener((v, event) -> {
+            if (event.getAction() == MotionEvent.ACTION_UP) {
+                v.performClick();
+            }
             Log.d(TAG, "blocked touch action=" + event.getAction());
             return true;
         });
 
-        float unlockDistance = getResources().getDisplayMetrics().widthPixels * 0.5f;
+        int screenWidth = getResources().getDisplayMetrics().widthPixels;
+        float unlockDistance = screenWidth * 0.5f;
+        float maxDrag = Math.max(unlockDistance, screenWidth - dp(16) - dp(40));
         int slop = dp(UNLOCK_SLOP_DP);
 
-        LinearLayout handleRow = new LinearLayout(this);
+        LinearLayout handleRow = new SwipeHandleView(this);
         handleRow.setOrientation(LinearLayout.HORIZONTAL);
         handleRow.setGravity(Gravity.CENTER_VERTICAL);
         handleRow.setClickable(true);
@@ -124,7 +130,7 @@ public class TouchLockService extends Service {
             float dy = event.getRawY() - swipeStartY;
             if (action == MotionEvent.ACTION_MOVE) {
                 if (!swipeAborted && Math.abs(dy) <= slop) {
-                    handleRow.setTranslationX(Math.max(0f, Math.min(dx, unlockDistance)));
+                    handleRow.setTranslationX(Math.max(0f, Math.min(dx, maxDrag)));
                 } else {
                     swipeAborted = true;
                     handleRow.setTranslationX(0f);
@@ -132,6 +138,7 @@ public class TouchLockService extends Service {
                 return true;
             }
             if (action == MotionEvent.ACTION_UP) {
+                v.performClick();
                 if (!swipeAborted && dx >= unlockDistance && Math.abs(dy) <= slop) {
                     Log.d(TAG, "unlock swipe accepted");
                     stopLock();
@@ -270,6 +277,28 @@ public class TouchLockService extends Service {
         removeOverlay();
         LockTileService.requestUpdate(this);
         super.onDestroy();
+    }
+
+    private static class BlockerFrameLayout extends FrameLayout {
+        BlockerFrameLayout(Context context) {
+            super(context);
+        }
+
+        @Override
+        public boolean performClick() {
+            return super.performClick();
+        }
+    }
+
+    private static class SwipeHandleView extends LinearLayout {
+        SwipeHandleView(Context context) {
+            super(context);
+        }
+
+        @Override
+        public boolean performClick() {
+            return super.performClick();
+        }
     }
 
     @Override
