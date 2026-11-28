@@ -12,8 +12,6 @@ import android.widget.Button;
 import android.widget.TextView;
 
 public class MainActivity extends Activity {
-    public static final String ACTION_LOCK_FROM_TILE =
-            "com.childlocker.touchlock.LOCK_FROM_TILE";
     private static final int NOTIFICATION_PERMISSION_REQUEST = 1;
 
     private TextView status;
@@ -38,9 +36,6 @@ public class MainActivity extends Activity {
 
         requestNotificationPermissionIfNeeded();
         updateStatus();
-        if (ACTION_LOCK_FROM_TILE.equals(getIntent().getAction())) {
-            startLock();
-        }
     }
 
     @Override
@@ -50,8 +45,6 @@ public class MainActivity extends Activity {
         if (TouchLockService.ACTION_UNLOCK.equals(intent.getAction())) {
             stopLock();
             finish();
-        } else if (ACTION_LOCK_FROM_TILE.equals(intent.getAction())) {
-            startLock();
         }
     }
 

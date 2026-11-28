@@ -4,8 +4,11 @@ import android.app.PendingIntent;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.os.Build;
+import android.provider.Settings;
 import android.service.quicksettings.Tile;
 import android.service.quicksettings.TileService;
+import android.widget.Toast;
 
 public class LockTileService extends TileService {
     static void requestUpdate(Context context) {
@@ -23,19 +26,41 @@ public class LockTileService extends TileService {
 
     @Override
     public void onClick() {
-        boolean locked = TouchLockService.isRunning();
-        Intent intent = new Intent(this, MainActivity.class)
-                .setAction(locked
-                        ? TouchLockService.ACTION_UNLOCK
-                        : MainActivity.ACTION_LOCK_FROM_TILE)
+        if (!Settings.canDrawOverlays(this)) {
+            Toast.makeText(this,
+                    "Allow display over other apps for ChildLocker first",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        Intent intent = new Intent(this, TouchLockService.class);
+        if (TouchLockService.isRunning()) {
+            stopService(intent);
+        } else {
+            intent.setAction(TouchLockService.ACTION_START);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                startForegroundService(intent);
+            } else {
+                startService(intent);
+            }
+        }
+        collapseShade();
+    }
+
+    private void collapseShade() {
+        Intent intent = new Intent(this, TileCollapseActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        PendingIntent pendingIntent = PendingIntent.getActivity(
-                this,
-                0,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
-        );
-        startActivityAndCollapse(pendingIntent);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            PendingIntent pendingIntent = PendingIntent.getActivity(
+                    this,
+                    3,
+                    intent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+            );
+            startActivityAndCollapse(pendingIntent);
+        } else {
+            startActivityAndCollapse(intent);
+        }
     }
 
     private void updateTile() {

@@ -17,7 +17,7 @@ adb install app/build/outputs/apk/debug/app-debug.apk
 2. Add the **Touch lock** Quick Settings tile from the notification drawer tile editor.
 3. Open the video app and start the call.
 4. Open **Recents**, tap the video app icon, and choose **Lock app**.
-5. Pull down the notification drawer and tap the **Touch lock** tile, or open ChildLocker and tap **Lock touch screen**. Touches are blocked immediately; Samsung screen pinning blocks Home, Recents and Menu.
+5. Pull down the notification drawer and tap the **Touch lock** tile. The drawer closes, the current app stays open, and touches are blocked immediately; long-press the tile to open ChildLocker. Samsung screen pinning blocks Home, Recents and Menu.
 6. To exit, swipe the small lock icon to the right, then unpin the app with your device PIN/biometric. The notification **Unlock** action also works.
 
 ## Limits
