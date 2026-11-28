@@ -1,0 +1,241 @@
+package com.childlocker.touchlock;
+
+import static android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS;
+import static android.view.WindowManager.LayoutParams.MATCH_PARENT;
+import static android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Intent;
+import android.content.pm.ServiceInfo;
+import android.graphics.Color;
+import android.graphics.PixelFormat;
+import android.os.Build;
+import android.os.IBinder;
+import android.provider.Settings;
+import android.util.Log;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+public class TouchLockService extends Service {
+    private static final String TAG = "ChildLocker";
+
+    static final String ACTION_START = "com.childlocker.touchlock.START";
+    static final String ACTION_STOP = "com.childlocker.touchlock.STOP";
+    static final String ACTION_UNLOCK = "com.childlocker.touchlock.UNLOCK";
+
+    private static final String CHANNEL_ID = "touch_lock";
+    private static final int NOTIFICATION_ID = 1;
+    private static final int UNLOCK_SWIPE_DP = 80;
+    private static final int UNLOCK_SLOP_DP = 40;
+    private static volatile boolean running = false;
+
+    private WindowManager windowManager;
+    private View blocker;
+    private float swipeStartX;
+    private float swipeStartY;
+
+    public static boolean isRunning() {
+        return running;
+    }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        windowManager = (WindowManager) getSystemService(WINDOW_SERVICE);
+        createNotificationChannel();
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        String action = intent == null ? null : intent.getAction();
+
+        if (ACTION_STOP.equals(action)) {
+            stopLock();
+            return START_NOT_STICKY;
+        }
+
+        if (!Settings.canDrawOverlays(this)) {
+            stopLock();
+            return START_NOT_STICKY;
+        }
+
+        if (blocker == null) {
+            addOverlay();
+        }
+
+        running = true;
+        startForegroundCompat();
+        LockTileService.requestUpdate(this);
+        return START_NOT_STICKY;
+    }
+
+    private void addOverlay() {
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.TRANSPARENT);
+        root.setFocusable(true);
+        root.setClickable(true);
+        root.setOnTouchListener((v, event) -> {
+            Log.d(TAG, "blocked touch action=" + event.getAction());
+            return true;
+        });
+
+        LinearLayout handle = new LinearLayout(this);
+        handle.setOrientation(LinearLayout.VERTICAL);
+        handle.setGravity(Gravity.CENTER);
+        handle.setBackgroundColor(Color.argb(140, 0, 0, 0));
+        handle.setClickable(true);
+
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(android.R.drawable.ic_lock_idle_lock);
+        icon.setColorFilter(Color.WHITE);
+        handle.addView(icon, new LinearLayout.LayoutParams(dp(28), dp(28)));
+
+        TextView hint = new TextView(this);
+        hint.setText("swipe →");
+        hint.setTextColor(Color.WHITE);
+        hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+        handle.addView(hint);
+
+        handle.setOnTouchListener((v, event) -> {
+            if (event.getAction() == MotionEvent.ACTION_DOWN) {
+                swipeStartX = event.getRawX();
+                swipeStartY = event.getRawY();
+                return true;
+            }
+            if (event.getAction() == MotionEvent.ACTION_UP) {
+                float dx = event.getRawX() - swipeStartX;
+                float dy = event.getRawY() - swipeStartY;
+                if (dx > dp(UNLOCK_SWIPE_DP) && Math.abs(dy) < dp(UNLOCK_SLOP_DP)) {
+                    Log.d(TAG, "unlock swipe accepted");
+                    stopLock();
+                }
+                return true;
+            }
+            return true;
+        });
+
+        FrameLayout.LayoutParams handleParams = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM | Gravity.START
+        );
+        handleParams.setMargins(dp(16), 0, 0, dp(16));
+        handle.setLayoutParams(handleParams);
+        root.addView(handle);
+
+        WindowManager.LayoutParams params = new WindowManager.LayoutParams(
+                MATCH_PARENT,
+                MATCH_PARENT,
+                TYPE_APPLICATION_OVERLAY,
+                FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSPARENT
+        );
+        params.gravity = Gravity.TOP | Gravity.START;
+
+        windowManager.addView(root, params);
+        blocker = root;
+        Log.d(TAG, "overlay added");
+    }
+
+    private int dp(int value) {
+        return Math.round(TypedValue.applyDimension(
+                TypedValue.COMPLEX_UNIT_DIP, value, getResources().getDisplayMetrics()
+        ));
+    }
+
+    private void startForegroundCompat() {
+        Notification notification = buildNotification();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(
+                    NOTIFICATION_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            );
+        } else {
+            startForeground(NOTIFICATION_ID, notification);
+        }
+    }
+
+    private Notification buildNotification() {
+        Intent openApp = new Intent(this, MainActivity.class);
+        PendingIntent openAppPendingIntent = PendingIntent.getActivity(
+                this,
+                0,
+                openApp,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+
+        Intent unlock = new Intent(this, MainActivity.class)
+                .setAction(ACTION_UNLOCK);
+        PendingIntent unlockPendingIntent = PendingIntent.getActivity(
+                this,
+                1,
+                unlock,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+
+        return new Notification.Builder(this, CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
+                .setContentTitle("Touch screen locked")
+                .setContentText("Video stays visible. Swipe the lock icon right or tap Unlock.")
+                .setContentIntent(openAppPendingIntent)
+                .setOngoing(true)
+                .setCategory(Notification.CATEGORY_SERVICE)
+                .addAction(0, "Unlock", unlockPendingIntent)
+                .build();
+    }
+
+    private void createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel channel = new NotificationChannel(
+                    CHANNEL_ID,
+                    "Touch lock",
+                    NotificationManager.IMPORTANCE_LOW
+            );
+            channel.setDescription("Controls for the touch lock overlay");
+            NotificationManager manager = getSystemService(NotificationManager.class);
+            manager.createNotificationChannel(channel);
+        }
+    }
+
+    private void stopLock() {
+        running = false;
+        removeOverlay();
+        stopForeground(STOP_FOREGROUND_REMOVE);
+        stopSelf();
+    }
+
+    private void removeOverlay() {
+        if (blocker != null) {
+            if (blocker.getParent() != null) {
+                windowManager.removeView(blocker);
+                Log.d(TAG, "overlay removed");
+            }
+            blocker = null;
+        }
+    }
+
+    @Override
+    public void onDestroy() {
+        running = false;
+        removeOverlay();
+        LockTileService.requestUpdate(this);
+        super.onDestroy();
+    }
+
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+}
