@@ -1,4 +1,4 @@
-package com.childlocker.touchlock;
+package com.chitholian.touchlock;
 
 import android.annotation.SuppressLint;
 import android.app.PendingIntent;

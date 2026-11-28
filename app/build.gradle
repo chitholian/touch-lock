@@ -2,15 +2,38 @@ plugins {
     id 'com.android.application'
 }
 
+def releaseStoreFile = System.getenv('RELEASE_STORE_FILE')
+
 android {
-    namespace 'com.childlocker.touchlock'
+    namespace 'com.chitholian.touchlock'
     compileSdk 35
 
     defaultConfig {
-        applicationId 'com.childlocker.touchlock'
+        applicationId 'com.chitholian.touchlock'
         minSdk 26
         targetSdk 35
         versionCode 2
         versionName '1.1'
+    }
+
+    signingConfigs {
+        release {
+            if (releaseStoreFile) {
+                storeFile rootProject.file(releaseStoreFile)
+                storeType 'JKS'
+                storePassword System.getenv('RELEASE_STORE_PASSWORD')
+                keyAlias System.getenv('RELEASE_KEY_ALIAS')
+                keyPassword System.getenv('RELEASE_KEY_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            if (releaseStoreFile) {
+                signingConfig signingConfigs.release
+            }
+            minifyEnabled false
+        }
     }
 }

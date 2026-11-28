@@ -1,4 +1,4 @@
-package com.childlocker.touchlock;
+package com.chitholian.touchlock;
 
 import android.Manifest;
 import android.app.Activity;

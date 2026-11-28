@@ -1,4 +1,4 @@
-package com.childlocker.touchlock;
+package com.chitholian.touchlock;
 
 import static android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS;
 import static android.view.WindowManager.LayoutParams.MATCH_PARENT;
@@ -30,9 +30,9 @@ import android.widget.LinearLayout;
 public class TouchLockService extends Service {
     private static final String TAG = "ChildLocker";
 
-    static final String ACTION_START = "com.childlocker.touchlock.START";
-    static final String ACTION_STOP = "com.childlocker.touchlock.STOP";
-    static final String ACTION_UNLOCK = "com.childlocker.touchlock.UNLOCK";
+    static final String ACTION_START = "com.chitholian.touchlock.START";
+    static final String ACTION_STOP = "com.chitholian.touchlock.STOP";
+    static final String ACTION_UNLOCK = "com.chitholian.touchlock.UNLOCK";
 
     private static final String CHANNEL_ID = "touch_lock";
     private static final int NOTIFICATION_ID = 1;
