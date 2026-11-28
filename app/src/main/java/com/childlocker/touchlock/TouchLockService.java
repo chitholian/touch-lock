@@ -25,7 +25,6 @@ import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.TextView;
 
 public class TouchLockService extends Service {
     private static final String TAG = "ChildLocker";
@@ -36,14 +35,15 @@ public class TouchLockService extends Service {
 
     private static final String CHANNEL_ID = "touch_lock";
     private static final int NOTIFICATION_ID = 1;
-    private static final int UNLOCK_SWIPE_DP = 80;
-    private static final int UNLOCK_SLOP_DP = 40;
+    private static final int UNLOCK_SLOP_DP = 48;
     private static volatile boolean running = false;
 
     private WindowManager windowManager;
     private View blocker;
+    private View handle;
     private float swipeStartX;
     private float swipeStartY;
+    private boolean swipeAborted;
 
     public static boolean isRunning() {
         return running;
@@ -90,36 +90,59 @@ public class TouchLockService extends Service {
             return true;
         });
 
-        LinearLayout handle = new LinearLayout(this);
-        handle.setOrientation(LinearLayout.VERTICAL);
-        handle.setGravity(Gravity.CENTER);
-        handle.setBackgroundColor(Color.argb(140, 0, 0, 0));
-        handle.setClickable(true);
+        float unlockDistance = getResources().getDisplayMetrics().widthPixels * 0.5f;
+        int slop = dp(UNLOCK_SLOP_DP);
 
-        ImageView icon = new ImageView(this);
-        icon.setImageResource(android.R.drawable.ic_lock_idle_lock);
-        icon.setColorFilter(Color.WHITE);
-        handle.addView(icon, new LinearLayout.LayoutParams(dp(28), dp(28)));
+        LinearLayout handleRow = new LinearLayout(this);
+        handleRow.setOrientation(LinearLayout.HORIZONTAL);
+        handleRow.setGravity(Gravity.CENTER_VERTICAL);
+        handleRow.setClickable(true);
 
-        TextView hint = new TextView(this);
-        hint.setText("swipe →");
-        hint.setTextColor(Color.WHITE);
-        hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
-        handle.addView(hint);
+        ImageView lockIcon = new ImageView(this);
+        lockIcon.setImageResource(R.drawable.ic_swipe_lock);
+        lockIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        handleRow.addView(lockIcon, new LinearLayout.LayoutParams(dp(20), dp(20)));
 
-        handle.setOnTouchListener((v, event) -> {
-            if (event.getAction() == MotionEvent.ACTION_DOWN) {
+        ImageView arrowIcon = new ImageView(this);
+        arrowIcon.setImageResource(R.drawable.ic_swipe_arrow);
+        arrowIcon.setImageAlpha(170);
+        arrowIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        LinearLayout.LayoutParams arrowParams = new LinearLayout.LayoutParams(dp(18), dp(20));
+        arrowParams.setMargins(dp(2), 0, 0, 0);
+        handleRow.addView(arrowIcon, arrowParams);
+
+        handleRow.setOnTouchListener((v, event) -> {
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN) {
+                handleRow.animate().cancel();
                 swipeStartX = event.getRawX();
                 swipeStartY = event.getRawY();
+                swipeAborted = false;
                 return true;
             }
-            if (event.getAction() == MotionEvent.ACTION_UP) {
-                float dx = event.getRawX() - swipeStartX;
-                float dy = event.getRawY() - swipeStartY;
-                if (dx > dp(UNLOCK_SWIPE_DP) && Math.abs(dy) < dp(UNLOCK_SLOP_DP)) {
+            float dx = event.getRawX() - swipeStartX;
+            float dy = event.getRawY() - swipeStartY;
+            if (action == MotionEvent.ACTION_MOVE) {
+                if (!swipeAborted && Math.abs(dy) <= slop) {
+                    handleRow.setTranslationX(Math.max(0f, Math.min(dx, unlockDistance)));
+                } else {
+                    swipeAborted = true;
+                    handleRow.setTranslationX(0f);
+                }
+                return true;
+            }
+            if (action == MotionEvent.ACTION_UP) {
+                if (!swipeAborted && dx >= unlockDistance && Math.abs(dy) <= slop) {
                     Log.d(TAG, "unlock swipe accepted");
                     stopLock();
+                } else {
+                    resetHandle(true);
                 }
+                return true;
+            }
+            if (action == MotionEvent.ACTION_CANCEL) {
+                swipeAborted = false;
+                resetHandle(false);
                 return true;
             }
             return true;
@@ -127,12 +150,13 @@ public class TouchLockService extends Service {
 
         FrameLayout.LayoutParams handleParams = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT,
+                dp(20),
                 Gravity.BOTTOM | Gravity.START
         );
         handleParams.setMargins(dp(16), 0, 0, dp(16));
-        handle.setLayoutParams(handleParams);
-        root.addView(handle);
+        handleRow.setLayoutParams(handleParams);
+        handle = handleRow;
+        root.addView(handleRow);
 
         WindowManager.LayoutParams params = new WindowManager.LayoutParams(
                 MATCH_PARENT,
@@ -146,6 +170,18 @@ public class TouchLockService extends Service {
         windowManager.addView(root, params);
         blocker = root;
         Log.d(TAG, "overlay added");
+    }
+
+    private void resetHandle(boolean animate) {
+        if (handle == null) {
+            return;
+        }
+        handle.animate().cancel();
+        if (animate) {
+            handle.animate().translationX(0f).setDuration(150).start();
+        } else {
+            handle.setTranslationX(0f);
+        }
     }
 
     private int dp(int value) {
@@ -218,11 +254,13 @@ public class TouchLockService extends Service {
 
     private void removeOverlay() {
         if (blocker != null) {
+            resetHandle(false);
             if (blocker.getParent() != null) {
                 windowManager.removeView(blocker);
                 Log.d(TAG, "overlay removed");
             }
             blocker = null;
+            handle = null;
         }
     }
 
